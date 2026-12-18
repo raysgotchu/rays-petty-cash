@@ -79,6 +79,26 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .row{display:flex;gap:8px}
 .row .btn{flex:none}
 .note{font-size:12.5px;color:var(--mute)}
+.tabs .sp{flex:1}
+.tabs button{white-space:nowrap}
+@media(max-width:400px){.tabs button{padding:11px 10px}}
+.claim{padding:0;overflow:hidden}
+.claim .hd{padding:14px 16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.claim .hd b{font-size:15px}
+.claim .amt{font-size:18px;font-weight:700;white-space:nowrap;text-align:right}
+.claim .bd{padding:0 16px 16px}
+.claim table{margin-bottom:12px}
+.linkb{border:0;background:none;color:var(--blue);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0;min-height:32px;text-decoration:underline}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.okb{background:var(--ok);color:#fff}.nob{background:#fff;color:var(--bad);border-color:#e9b7b2}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:14px}
+.seg button{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--mute);padding:8px 14px;border-radius:8px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.lb{position:fixed;inset:0;background:rgba(20,12,8,.86);z-index:9;display:grid;place-items:center;padding:16px}
+.lb img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;font-size:13.5px;color:var(--mute)}
+.banner{background:var(--badSoft);border:1px solid #f1c4bf;color:#7a231b;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.banner b{display:block;margin-bottom:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -89,12 +109,17 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="tabs" role="tablist">
     <button role="tab" id="t-new" aria-selected="true">New claim</button>
     <button role="tab" id="t-check" aria-selected="false">Check status</button>
+    <button role="tab" id="t-queue" aria-selected="false" hidden>To approve</button>
+    <button role="tab" id="t-done" aria-selected="false" hidden>History</button>
+    <span class="sp"></span>
+    <button role="tab" id="t-staff" aria-selected="false">Approvals</button>
   </div>
 </div></div>
 
 <main>
 <section id="v-new">
   <div id="form">
+    <div class="banner" id="fixBanner" hidden></div>
     <div class="card">
       <h2>Claim details</h2>
       <p class="sub">Who is claiming and from which outlet.</p>
@@ -125,7 +150,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 
   <div id="done" class="card done" hidden>
     <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
-    <h2 style="font-size:18px">Claim submitted</h2>
+    <h2 style="font-size:18px" id="doneTitle">Claim submitted</h2>
     <div class="ref" id="doneRef"></div>
     <p class="sumline" id="doneSum"></p>
     <p class="note">Keep this reference number and hand the original receipts to your manager.</p>
@@ -144,7 +169,27 @@ td.r,th.r{text-align:right;white-space:nowrap}
   </div>
   <div id="qres"></div>
 </section>
+
+<section id="v-staff" hidden>
+  <div class="card" id="loginBox">
+    <h2>Approver and finance sign-in</h2>
+    <p class="sub">Staff submitting a claim don't need this. Enter the PIN for your role.</p>
+    <div class="grid">
+      <div><label for="lgRole">I am the</label><select id="lgRole"><option value="approver">Approver</option><option value="finance">Finance</option></select></div>
+      <div><label for="lgName">Your name</label><input id="lgName" autocomplete="name" placeholder="Full name"></div>
+      <div><label for="lgPin">PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="off" placeholder="6 digits"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn primary" id="lgGo" type="button" style="width:100%">Sign in</button></div>
+    </div>
+    <div id="lgMsg" class="msg err" hidden style="margin:12px 0 0"></div>
+  </div>
+  <div id="staffArea" hidden>
+    <div class="who"><span id="whoTxt"></span><button class="btn ghost" id="lgOut" type="button" style="min-height:36px;padding:6px 12px;font-size:13.5px">Sign out</button></div>
+    <div id="qsum" class="sub"></div>
+    <div id="qlist"></div>
+  </div>
+</section>
 </main>
+<div class="lb" id="lb" hidden><img id="lbImg" alt="Receipt photo"></div>
 
 <div class="foot" id="foot"><div class="in">
   <div class="tot"><small id="footCount">0 receipts</small><b id="footTotal">RM 0.00</b></div>
@@ -165,12 +210,32 @@ let MAX = 30, CATS = [], receipts = [], seq = 0, busy = false;
 
 $('staff').value = store.get('pc.staff') || '';
 
+let STAFF = null; try { STAFF = JSON.parse(store.get('pc.staffSess') || 'null'); } catch (e) {}
+let qview = 'todo', FIX = null;
+const LABEL = { Pending: 'Waiting approval', Approved: 'Approved, to be paid', Paid: 'Paid', Rejected: 'Rejected' };
+const pill = function (st) { return '<span class="pill ' + esc(st) + '">' + esc(LABEL[st] || st) + '</span>'; };
+
 function tab(v) {
-  ['new', 'check'].forEach(function (x) { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', x === v); });
+  const sec = (v === 'queue' || v === 'done') ? 'staff' : v;
+  ['new', 'check', 'staff'].forEach(function (x) { $('v-' + x).hidden = x !== sec; });
+  ['new', 'check', 'queue', 'done', 'staff'].forEach(function (x) { $('t-' + x).setAttribute('aria-selected', x === v); });
   $('foot').hidden = v !== 'new' || !$('done').hidden;
+  if (v === 'queue') qview = 'todo';
+  if (v === 'done') qview = 'done';
+  if (sec === 'staff') showStaff();
+  window.scrollTo(0, 0);
 }
-$('t-new').onclick = function () { tab('new'); };
-$('t-check').onclick = function () { tab('check'); };
+['new', 'check', 'queue', 'done', 'staff'].forEach(function (x) { $('t-' + x).onclick = function () { tab(x); }; });
+
+function staffTabs() {
+  const on = !!STAFF;
+  $('t-new').hidden = on; $('t-check').hidden = on; $('t-staff').hidden = on;
+  $('t-queue').hidden = !on; $('t-done').hidden = !on;
+  if (on) {
+    $('t-queue').textContent = STAFF.role === 'finance' ? 'To pay' : 'To approve';
+    $('t-done').textContent = STAFF.role === 'finance' ? 'Paid' : 'Decided';
+  }
+}
 
 function shrink(file) {
   return new Promise(function (res, rej) {
@@ -283,31 +348,35 @@ $('go').addEventListener('click', async function () {
   busy = true; $('go').disabled = true; $('prog').hidden = false; $('progBar').style.width = '3%';
   const meta = { outlet: $('outlet').value, staff: $('staff').value.trim(), paidWith: '' };
   try {
-    showMsg('Starting claim…', 'info');
-    const s = await run('startClaim', meta);
+    let s;
+    if (FIX) s = { ref: FIX.ref, folderId: FIX.folderId };
+    else { showMsg('Starting claim…', 'info'); s = await run('startClaim', meta); }
     const urls = new Array(receipts.length);
+    const todo = receipts.map(function (r, i) { return i; }).filter(function (i) { return !receipts[i].fileId; });
     let doneN = 0, next = 0;
     async function worker() {
-      while (next < receipts.length) {
-        const i = next++;
+      while (next < todo.length) {
+        const i = todo[next++];
         let tries = 0;
         for (;;) {
           try { urls[i] = await run('uploadReceipt', s.folderId, s.ref, i + 1, receipts[i].photo); break; }
           catch (e) { if (++tries >= 3) throw e; await new Promise(function (r) { setTimeout(r, 1500); }); }
         }
         doneN++;
-        showMsg('Uploading receipt photos: ' + doneN + ' of ' + receipts.length, 'info');
-        $('progBar').style.width = Math.round(5 + 85 * doneN / receipts.length) + '%';
+        showMsg('Uploading receipt photos: ' + doneN + ' of ' + todo.length, 'info');
+        $('progBar').style.width = Math.round(5 + 85 * doneN / Math.max(1, todo.length)) + '%';
       }
     }
     await Promise.all([worker(), worker(), worker()]);
     showMsg('Saving claim…', 'info');
-    const lines = receipts.map(function (r, i) { return { amount: String(r.amount).replace(/,/g, ''), date: r.date, category: r.category, vendor: r.vendor, receiptNo: r.receiptNo, description: r.description, photoUrl: urls[i] }; });
-    const out = await run('finishClaim', s.ref, s.folderId, meta, lines);
+    const lines = receipts.map(function (r, i) { return { amount: String(r.amount).replace(/,/g, ''), date: r.date, category: r.category, vendor: r.vendor, receiptNo: r.receiptNo, description: r.description, photoUrl: urls[i] || '', fileId: r.fileId || '' }; });
+    const out = FIX ? await run('resubmitClaim', s.ref, meta, lines) : await run('finishClaim', s.ref, s.folderId, meta, lines);
     $('progBar').style.width = '100%';
     store.set('pc.staff', meta.staff); store.set('pc.outlet', meta.outlet);
     $('doneRef').textContent = out.ref;
+    $('doneTitle').textContent = FIX ? 'Claim resubmitted' : 'Claim submitted';
     $('doneSum').textContent = out.count + (out.count === 1 ? ' receipt' : ' receipts') + ' · ' + money(out.total) + ' · ' + meta.outlet;
+    endFix();
     receipts = []; render(); showMsg('');
     $('form').hidden = true; $('done').hidden = false; $('foot').hidden = true;
     window.scrollTo(0, 0);
@@ -317,6 +386,40 @@ $('go').addEventListener('click', async function () {
 });
 $('another').onclick = function () { $('done').hidden = true; $('form').hidden = false; $('foot').hidden = false; };
 
+/* ----- fix and resubmit a rejected claim ----- */
+const PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 112"><rect width="88" height="112" fill="#f0ebe8"/><text x="44" y="60" font-family="sans-serif" font-size="11" fill="#7d6a61" text-anchor="middle">Loading…</text></svg>');
+async function startFix(ref) {
+  const box = $('qres');
+  box.insertAdjacentHTML('beforeend', '<div class="card note" id="fixLoading">Opening claim…</div>');
+  try {
+    const c = await run('getRejectedClaim', ref);
+    FIX = { ref: c.ref, folderId: c.folderId };
+    $('outlet').value = c.outlet; $('outlet').disabled = true; applyOutletTheme();
+    $('staff').value = c.staff;
+    receipts = c.lines.map(function (l) { return { id: ++seq, photo: PH, fileId: l.fileId, amount: l.amount, date: l.date, category: l.category, vendor: l.vendor, receiptNo: l.receiptNo, description: l.description }; });
+    $('fixBanner').innerHTML = '<b>Fixing rejected claim ' + esc(c.ref) + '</b>Reason' + (c.decidedBy ? ' from ' + esc(c.decidedBy) : '') + ': ' + esc(c.note || 'none given') +
+      '<div class="note" style="color:#7a231b;margin-top:6px">Change what is needed, add or remove receipts, then tap Resubmit. <button class="linkb" type="button" id="fixCancel">Cancel</button></div>';
+    $('fixBanner').hidden = false;
+    $('fixCancel').onclick = function () { endFix(); receipts = []; render(); };
+    $('go').textContent = 'Resubmit claim';
+    $('done').hidden = true; $('form').hidden = false;
+    render(); tab('new');
+    receipts.forEach(function (r) {
+      if (!r.fileId) return;
+      run('getClaimPhoto', c.ref, r.fileId).then(function (d) {
+        r.photo = d;
+        const img = document.querySelector('.rcpt[data-id="' + r.id + '"] img'); if (img) img.src = d;
+      }).catch(function () {});
+    });
+  } catch (err) {
+    box.insertAdjacentHTML('beforeend', '<div class="card msg err">' + esc(err && err.message || 'Could not open this claim') + '</div>');
+  } finally { const l = $('fixLoading'); if (l) l.remove(); }
+}
+function endFix() {
+  FIX = null; $('fixBanner').hidden = true; $('fixBanner').innerHTML = '';
+  $('outlet').disabled = false; $('go').textContent = 'Submit claim';
+}
+
 async function check() {
   const ref = $('qref').value.trim().toUpperCase(), out = $('qres');
   if (!ref) return;
@@ -325,16 +428,124 @@ async function check() {
     const r = await run('checkStatus', ref);
     if (!r) { out.innerHTML = '<div class="card">No claim found with that reference. Check the number and try again.</div>'; return; }
     const tot = r.lines.reduce(function (a, l) { return a + Number(l.amount); }, 0);
-    const notes = r.lines.filter(function (l) { return l.note; });
-    out.innerHTML = '<div class="card"><h2>' + esc(r.ref) + '</h2><p class="sub">' + esc(r.outlet) + ' · submitted ' + esc(r.submitted) + ' · ' + r.lines.length + ' receipts · ' + esc(money(tot)) + '</p>' +
-      '<table><thead><tr><th>#</th><th>Receipt</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>' +
-      r.lines.map(function (l) { return '<tr><td>' + esc(l.line) + '</td><td>' + esc(l.vendor) + '<div class="note">' + esc(l.category) + ' · ' + esc(l.date) + '</div></td><td class="r">' + esc(Number(l.amount).toFixed(2)) + '</td><td><span class="pill ' + esc(l.status) + '">' + esc(l.status) + '</span>' + (l.paid ? '<div class="note">' + esc(l.paid) + '</div>' : '') + '</td></tr>'; }).join('') +
-      '</tbody></table>' +
-      (notes.length ? '<p class="sub" style="margin-top:12px">' + notes.map(function (l) { return 'Receipt ' + esc(l.line) + ': ' + esc(l.note); }).join('<br>') + '</p>' : '') + '</div>';
+    let info = '';
+    if (r.status === 'Pending') info = 'Waiting for the approver to check it.';
+    if (r.status === 'Approved') info = 'Approved' + (r.decidedBy ? ' by ' + esc(r.decidedBy) : '') + '. Waiting for finance to pay.';
+    if (r.status === 'Paid') info = 'Paid on ' + esc(r.paidDate) + (r.paymentRef ? ' · ref ' + esc(r.paymentRef) : '') + '.';
+    out.innerHTML = '<div class="card"><div class="who" style="margin-bottom:4px"><h2 style="margin:0">' + esc(r.ref) + '</h2>' + pill(r.status) + '</div>' +
+      '<p class="sub">' + esc(r.outlet) + ' · submitted ' + esc(r.submitted) + ' · ' + r.lines.length + ' receipts · ' + esc(money(tot)) + '</p>' +
+      (r.status === 'Rejected' ? '<div class="banner"><b>Rejected' + (r.decidedBy ? ' by ' + esc(r.decidedBy) : '') + '</b>' + esc(r.note || 'No reason given') +
+        '<div style="margin-top:10px"><button class="btn primary" type="button" id="fixBtn">Fix and resubmit</button></div></div>' : '<p class="note" style="margin:-6px 0 12px">' + info + (r.note && r.status !== 'Pending' ? '<br>Note: ' + esc(r.note) : '') + '</p>') +
+      '<table><thead><tr><th>#</th><th>Receipt</th><th class="r">Amount</th></tr></thead><tbody>' +
+      r.lines.map(function (l) { return '<tr><td>' + esc(l.line) + '</td><td>' + esc(l.vendor) + '<div class="note">' + esc(l.category) + ' · ' + esc(l.date) + '</div></td><td class="r">' + esc(Number(l.amount).toFixed(2)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+    if ($('fixBtn')) $('fixBtn').onclick = function () { startFix(r.ref); };
   } catch (err) { out.innerHTML = '<div class="card msg err">Could not check right now. Try again.</div>'; }
 }
 $('qgo').onclick = check;
 $('qref').addEventListener('keydown', function (e) { if (e.key === 'Enter') check(); });
+
+/* ----- approver and finance views ----- */
+$('lgName').value = store.get('pc.staffName') || '';
+function showStaff() {
+  $('loginBox').hidden = !!STAFF; $('staffArea').hidden = !STAFF;
+  if (STAFF) loadQueue();
+}
+$('lgGo').onclick = async function () {
+  const m = $('lgMsg'); m.hidden = true;
+  const role = $('lgRole').value, name = $('lgName').value.trim(), pin = $('lgPin').value.trim();
+  if (!name || !pin) { m.textContent = 'Enter your name and PIN.'; m.hidden = false; return; }
+  $('lgGo').disabled = true;
+  try {
+    STAFF = await run('staffLogin', role, pin, name);
+    store.set('pc.staffSess', JSON.stringify(STAFF)); store.set('pc.staffName', name);
+    $('lgPin').value = '';
+    staffTabs(); tab('queue');
+  } catch (err) { m.textContent = (err && err.message) || 'Could not sign in'; m.hidden = false; }
+  finally { $('lgGo').disabled = false; }
+};
+$('lgPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('lgGo').click(); });
+function signOut(msg) {
+  if (STAFF) run('staffLogout', STAFF.token).catch(function () {});
+  STAFF = null; store.set('pc.staffSess', 'null');
+  staffTabs(); tab('staff');
+  if (msg) { $('lgMsg').textContent = msg; $('lgMsg').hidden = false; }
+}
+$('lgOut').onclick = function () { signOut(); };
+
+let QDATA = [];
+async function loadQueue() {
+  const fin = STAFF.role === 'finance';
+  $('whoTxt').textContent = 'Signed in as ' + STAFF.name + ' (' + (fin ? 'Finance' : 'Approver') + ')';
+  $('qsum').textContent = 'Loading…'; $('qlist').innerHTML = '';
+  try {
+    const r = await run('listQueue', STAFF.token, qview);
+    QDATA = r.claims;
+    const tot = QDATA.reduce(function (a, c) { return a + c.total; }, 0);
+    if (qview === 'todo') $('qsum').textContent = QDATA.length ? QDATA.length + (QDATA.length === 1 ? ' claim' : ' claims') + (fin ? ' to pay' : ' waiting for approval') + ' · ' + money(tot) : '';
+    else $('qsum').textContent = fin ? 'Claims paid in the last 60 days' : 'Claims you or other approvers decided in the last 60 days';
+    $('qlist').innerHTML = QDATA.length ? QDATA.map(claimCard).join('') :
+      '<div class="empty">' + (qview === 'todo' ? (fin ? 'Nothing to pay right now.' : 'No claims waiting for approval.') : 'Nothing here yet.') + '</div>';
+  } catch (err) {
+    if (String(err && err.message).indexOf('SESSION_EXPIRED') >= 0) signOut('Your session ended. Please sign in again.');
+    else $('qsum').textContent = 'Could not load claims. Check your connection and try again.';
+  }
+}
+function claimCard(c) {
+  const fin = STAFF.role === 'finance';
+  let act = '';
+  if (qview === 'todo' && !fin) act = '<label>Note to staff <span class="opt">required if rejecting</span></label><textarea data-note rows="2" placeholder="e.g. Receipt 3 is not clear"></textarea>' +
+    '<div class="acts"><button class="btn nob" type="button" data-act="Rejected">Reject</button><button class="btn okb" type="button" data-act="Approved">Approve</button></div>';
+  if (qview === 'todo' && fin) act = '<p class="note" style="margin:0 0 10px">Approved by ' + esc(c.decidedBy || '-') + (c.decidedAt ? ' on ' + esc(c.decidedAt) : '') + (c.note ? '<br>Note: ' + esc(c.note) : '') + '</p>' +
+    '<label>Payment reference <span class="opt">optional</span></label><input data-pref placeholder="e.g. cash voucher or bank transfer ref">' +
+    '<div class="acts" style="grid-template-columns:minmax(0,1fr)"><button class="btn okb" type="button" data-act="Paid">Mark as paid</button></div>';
+  if (qview === 'done') act = '<p class="note" style="margin:0">' +
+    (c.decidedBy ? (c.status === 'Rejected' ? 'Rejected' : 'Approved') + ' by ' + esc(c.decidedBy) + (c.decidedAt ? ' on ' + esc(c.decidedAt) : '') : '') +
+    (c.note ? '<br>Note: ' + esc(c.note) : '') +
+    (c.status === 'Paid' ? '<br>Paid by ' + esc(c.paidBy || '-') + ' on ' + esc(c.paidDate) + (c.paymentRef ? ' · ref ' + esc(c.paymentRef) : '') : '') + '</p>';
+  return '<div class="card claim" data-ref="' + esc(c.ref) + '"><div class="hd"><div><b>' + esc(c.ref) + '</b> ' + (qview === 'done' ? pill(c.status) : '') +
+    '<div class="note">' + esc(c.outlet) + ' · ' + esc(c.staff) + ' · ' + esc(c.submitted) + '</div></div>' +
+    '<div class="amt">' + esc(money(c.total)) + '<div class="note" style="font-weight:400">' + c.lines.length + (c.lines.length === 1 ? ' receipt' : ' receipts') + '</div></div></div>' +
+    '<div class="bd"><table><thead><tr><th>#</th><th>Receipt</th><th class="r">Amount</th></tr></thead><tbody>' +
+    c.lines.map(function (l) {
+      return '<tr><td>' + esc(l.line) + '</td><td>' + esc(l.vendor) + '<div class="note">' + esc(l.category) + ' · ' + esc(l.date) +
+        (l.receiptNo ? ' · no. ' + esc(l.receiptNo) : '') + (l.description ? '<br>' + esc(l.description) : '') + '</div>' +
+        (l.fileId ? '<button class="linkb" type="button" data-photo="' + esc(l.fileId) + '">View photo</button>' : '') + '</td><td class="r">' + esc(l.amount.toFixed(2)) + '</td></tr>';
+    }).join('') + '</tbody></table>' + act + '<div class="msg err" data-err hidden style="margin:10px 0 0"></div></div></div>';
+}
+const PHOTOS = {};
+$('qlist').addEventListener('click', async function (e) {
+  const ph = e.target.getAttribute('data-photo');
+  if (ph) {
+    $('lbImg').src = PH; $('lb').hidden = false;
+    try { PHOTOS[ph] = PHOTOS[ph] || await run('staffPhoto', STAFF.token, ph); $('lbImg').src = PHOTOS[ph]; }
+    catch (err) { $('lb').hidden = true; }
+    return;
+  }
+  const act = e.target.getAttribute('data-act'); if (!act) return;
+  const btn = e.target, card = btn.closest('.claim'), ref = card.getAttribute('data-ref'), er = card.querySelector('[data-err]');
+  er.hidden = true;
+  const note = card.querySelector('[data-note]'), pref = card.querySelector('[data-pref]');
+  if (act === 'Rejected' && !note.value.trim()) { er.textContent = 'Write a reason so the staff know what to fix.'; er.hidden = false; note.classList.add('bad'); note.focus(); return; }
+  if (!btn.dataset.armed) {
+    const label = btn.textContent; btn.dataset.armed = label; btn.textContent = 'Tap again to confirm';
+    setTimeout(function () { if (btn.dataset.armed) { btn.textContent = btn.dataset.armed; delete btn.dataset.armed; } }, 4000);
+    return;
+  }
+  delete btn.dataset.armed; btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (act === 'Paid') await run('markPaid', STAFF.token, ref, pref ? pref.value.trim() : '');
+    else await run('decideClaim', STAFF.token, ref, act, note ? note.value.trim() : '');
+    card.innerHTML = '<div class="hd"><div><b>' + esc(ref) + '</b> ' + pill(act) + '<div class="note">' + (act === 'Paid' ? 'Marked as paid.' : act === 'Approved' ? 'Approved. It is now with finance.' : 'Rejected. Sent back to the staff member.') + '</div></div></div>';
+  } catch (err) {
+    if (String(err && err.message).indexOf('SESSION_EXPIRED') >= 0) { signOut('Your session ended. Please sign in again.'); return; }
+    er.textContent = (err && err.message) || 'Could not save'; er.hidden = false;
+    btn.disabled = false; btn.textContent = act === 'Paid' ? 'Mark as paid' : act === 'Approved' ? 'Approve' : 'Reject';
+  }
+});
+$('lb').onclick = function () { $('lb').hidden = true; };
+staffTabs();
+if (STAFF) tab('queue');
 }
 
 var LOGO_PJ = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 170" stroke-linecap="round"><line x1="100" y1="56" x2="100" y2="10" stroke="#D66641" stroke-width="6"/><line x1="121" y1="62" x2="146" y2="23" stroke="#D66641" stroke-width="6"/><line x1="79" y1="62" x2="54" y2="23" stroke="#D66641" stroke-width="6"/><line x1="136" y1="78" x2="177" y2="58" stroke="#D66641" stroke-width="6"/><line x1="64" y1="78" x2="23" y2="58" stroke="#D66641" stroke-width="6"/><line x1="112" y1="54" x2="118" y2="33" stroke="#F2B39C" stroke-width="4"/><line x1="88" y1="54" x2="82" y2="33" stroke="#F2B39C" stroke-width="4"/><line x1="133" y1="67" x2="149" y2="52" stroke="#F2B39C" stroke-width="4"/><line x1="67" y1="67" x2="51" y2="52" stroke="#F2B39C" stroke-width="4"/><line x1="143" y1="88" x2="165" y2="85" stroke="#F2B39C" stroke-width="4"/><line x1="57" y1="88" x2="35" y2="85" stroke="#F2B39C" stroke-width="4"/><path d="M60 100C72 78 118 70 142 94C132 104 98 106 60 100Z" fill="#D66641"/><path d="M104 80C122 80 136 86 142 94C134 98 124 100 114 100C114 92 110 85 104 80Z" fill="#F2B39C"/><text x="100" y="158" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="44" fill="#D66641">RAY<tspan font-size="32">s</tspan></text></svg>');
