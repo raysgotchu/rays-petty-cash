@@ -131,7 +131,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 
     <div class="card">
       <h2>Receipts <span class="opt" id="countTxt">(0 of 30)</span></h2>
-      <p class="sub">Add one photo or PDF per receipt, then fill in its details. You can add up to 30.</p>
+      <p class="sub">Select several photos or PDFs at once. If one PDF holds several receipts, tap "+ Another receipt in this PDF" for each one. Up to 30 receipts.</p>
       <div id="list"></div>
       <div class="empty" id="emptyBox">No receipts added yet.</div>
       <div class="addbar" id="addbar">
@@ -263,13 +263,14 @@ function render() {
     return '<div class="rcpt" data-id="' + r.id + '">' +
       '<div class="thumb"><img alt="Receipt ' + (i + 1) + '" src="' + r.photo + '"><span class="n">' + (i + 1) + '</span></div>' +
       '<div class="fields">' +
-        '<div class="rhead"><b>Receipt ' + (i + 1) + '</b><button class="del" type="button" data-del="' + r.id + '">Remove</button></div>' +
+        '<div class="rhead"><b>Receipt ' + (i + 1) + (i > 0 && receipts[i - 1].src && receipts[i - 1].src === r.src ? ' <span class="opt">same PDF</span>' : '') + '</b><button class="del" type="button" data-del="' + r.id + '">Remove</button></div>' +
         '<div><label>Amount (RM)</label><input data-f="amount" inputmode="decimal" placeholder="0.00" value="' + esc(r.amount) + '"></div>' +
         '<div><label>Receipt no.</label><input data-f="receiptNo" placeholder="Optional" value="' + esc(r.receiptNo) + '"></div>' +
         '<div class="w"><label>Receipt date</label><input data-f="date" type="date" value="' + esc(r.date) + '"></div>' +
         '<div class="w"><label>Category</label><select data-f="category">' + catOptions(r.category) + '</select></div>' +
         '<div class="w"><label>Shop or vendor</label><input data-f="vendor" placeholder="e.g. Mr DIY" value="' + esc(r.vendor) + '"></div>' +
         '<div class="w"><label>Description <span class="opt">optional</span></label><input data-f="description" placeholder="What was bought" value="' + esc(r.description) + '"></div>' +
+        ((r.file || r.photo === PDFICON) && receipts.length < MAX && !(receipts[i + 1] && receipts[i + 1].src === r.src) ? '<div class="w"><button class="btn" type="button" data-dup="' + r.id + '" style="width:100%">+ Another receipt in this PDF</button></div>' : '') +
       '</div></div>';
   }).join('');
   $('emptyBox').hidden = receipts.length > 0;
@@ -290,6 +291,14 @@ $('list').addEventListener('input', function (e) {
 });
 $('list').addEventListener('change', function (e) { if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 $('list').addEventListener('click', function (e) {
+  const dup = e.target.getAttribute('data-dup');
+  if (dup) {
+    const k = receipts.findIndex(function (x) { return x.id === +dup; }); if (k < 0 || receipts.length >= MAX) return;
+    const o = receipts[k];
+    receipts.splice(k + 1, 0, { id: ++seq, src: o.src, photo: o.photo, file: o.file, fileId: o.fileId, amount: '', date: o.date, category: '', vendor: o.vendor, receiptNo: '', description: '' });
+    render(); const el = document.querySelector('.rcpt[data-id="' + seq + '"] input'); if (el) el.focus();
+    return;
+  }
   const id = e.target.getAttribute('data-del'); if (!id) return;
   receipts = receipts.filter(function (r) { return r.id !== +id; }); render();
 });
@@ -308,10 +317,11 @@ async function addFiles(files) {
   for (const f of list) {
     try {
       const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
-      if (isPdf && f.size > 10 * 1024 * 1024) throw new Error(f.name + ' is over 10 MB. Please use a smaller PDF.');
+      if (isPdf && f.size > 25 * 1024 * 1024) throw new Error(f.name + ' is over 25 MB. Please split it into smaller PDFs.');
       const photo = isPdf ? PDFICON : await shrink(f);
       const file = isPdf ? await readData(f) : '';
-      receipts.push({ id: ++seq, photo: photo, file: file, amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' });
+      const nid = ++seq;
+      receipts.push({ id: nid, src: nid, photo: photo, file: file, amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' });
     } catch (err) { showMsg(err.message, 'err'); }
   }
   render();
@@ -362,7 +372,10 @@ $('go').addEventListener('click', async function () {
     if (FIX) s = { ref: FIX.ref, folderId: FIX.folderId };
     else { showMsg('Starting claim…', 'info'); s = await run('startClaim', meta); }
     const urls = new Array(receipts.length);
-    const todo = receipts.map(function (r, i) { return i; }).filter(function (i) { return !receipts[i].fileId; });
+    const firstOf = {};
+    receipts.forEach(function (r, i) { if (r.src && firstOf[r.src] === undefined) firstOf[r.src] = i; });
+    const isCopy = function (i) { const r = receipts[i]; return r.src && firstOf[r.src] !== i; };
+    const todo = receipts.map(function (r, i) { return i; }).filter(function (i) { return !receipts[i].fileId && !isCopy(i); });
     let doneN = 0, next = 0;
     async function worker() {
       while (next < todo.length) {
@@ -378,6 +391,7 @@ $('go').addEventListener('click', async function () {
       }
     }
     await Promise.all([worker(), worker(), worker()]);
+    receipts.forEach(function (r, i) { if (isCopy(i) && !r.fileId) urls[i] = urls[firstOf[r.src]]; });
     showMsg('Saving claim…', 'info');
     const lines = receipts.map(function (r, i) { return { amount: String(r.amount).replace(/,/g, ''), date: r.date, category: r.category, vendor: r.vendor, receiptNo: r.receiptNo, description: r.description, photoUrl: urls[i] || '', fileId: r.fileId || '' }; });
     const out = FIX ? await run('resubmitClaim', s.ref, meta, lines) : await run('finishClaim', s.ref, s.folderId, meta, lines);
