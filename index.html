@@ -99,6 +99,39 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;font-size:13.5px;color:var(--mute)}
 .banner{background:var(--badSoft);border:1px solid #f1c4bf;color:#7a231b;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 .banner b{display:block;margin-bottom:2px}
+.ckbtn{width:100%;margin-bottom:12px}
+.wtag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--warn);background:var(--warnSoft);border-radius:5px;padding:1px 6px;margin-top:3px}
+.badge{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warnSoft);border-radius:20px;padding:2px 9px;margin-left:4px}
+.ck{position:fixed;inset:0;z-index:8;background:#1d1410;display:flex;flex-direction:column}
+.ckbar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--navy);color:#fff}
+.ckbar .btn{min-height:36px;padding:6px 12px;font-size:13.5px}
+.cktitle{flex:1;line-height:1.25}.cktitle b{display:block;font-size:14.5px}.cktitle span{font-size:12.5px;color:#e9cfc4}
+.ckbar>b{font-size:15px;white-space:nowrap}
+.ckdots{display:flex;gap:4px;padding:8px 12px;background:var(--navy2);overflow-x:auto}
+.ckdots button{flex:none;min-width:30px;height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ckdots button.on{background:#fff;color:var(--navy)}
+.ckdots button.ok{border-color:#6fd39d;color:#6fd39d}.ckdots button.bad{border-color:#ff8f86;color:#ff8f86}
+.ckdots button.on.ok,.ckdots button.on.bad{color:var(--navy)}
+.ckbody{flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+@media(min-width:800px){.ckbody{grid-template-rows:none;grid-template-columns:minmax(0,1fr) 360px}}
+.ckimg{position:relative;overflow:auto;display:grid;place-items:center;padding:10px;min-height:0}
+.ckimg img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px;cursor:zoom-in}
+.ckimg.z{place-items:start}.ckimg.z img{max-width:none;max-height:none;width:200%;cursor:zoom-out}
+.ckimg iframe{width:100%;height:100%;min-height:50vh;border:0;background:#fff;border-radius:6px}
+#ckPdfBox{width:100%;height:100%;display:flex;flex-direction:column;gap:8px}
+#ckLoad{color:#e9cfc4}
+.ckinfo{background:#fff;padding:14px 16px;overflow:auto;max-height:46vh}
+@media(min-width:800px){.ckinfo{max-height:none}}
+.ckamt{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.ckinfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:14px}
+.ckinfo dt{color:var(--mute)}.ckinfo dd{margin:0;font-weight:500}
+.ckwarn{background:var(--warnSoft);color:#6f4600;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:10px}
+.ckprob{background:var(--badSoft);color:#7a231b;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{font:inherit;font-size:13px;border:1px solid #ddcfc8;background:#fff;border-radius:20px;padding:6px 11px;cursor:pointer}
+.ckfoot{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.ckfoot.two{grid-template-columns:auto minmax(0,1fr)}
+.cksum td{font-size:13.5px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -185,11 +218,21 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div id="staffArea" hidden>
     <div class="who"><span id="whoTxt"></span><button class="btn ghost" id="lgOut" type="button" style="min-height:36px;padding:6px 12px;font-size:13.5px">Sign out</button></div>
     <div id="qsum" class="sub"></div>
+    <div class="seg" id="qfilt" hidden></div>
     <div id="qlist"></div>
   </div>
 </section>
 </main>
 <div class="lb" id="lb" hidden><img id="lbImg" alt="Receipt photo"><a id="lbPdf" class="btn primary" target="_blank" rel="noopener" hidden>Open PDF receipt</a></div>
+<div class="ck" id="ck" hidden>
+  <div class="ckbar"><button class="btn ghost" id="ckClose" type="button">Close</button><div class="cktitle"><b id="ckRef"></b><span id="ckPos"></span></div><b id="ckTot"></b></div>
+  <div class="ckdots" id="ckDots"></div>
+  <div class="ckbody">
+    <div class="ckimg" id="ckImgBox"><div id="ckLoad">Loading receipt…</div><img id="ckImg" alt="Receipt" hidden><div id="ckPdfBox" hidden><iframe id="ckPdf" title="PDF receipt"></iframe><a id="ckPdfA" class="btn ghost" target="_blank" rel="noopener">Open PDF full screen</a></div></div>
+    <div class="ckinfo" id="ckInfo"></div>
+  </div>
+  <div class="ckfoot" id="ckFoot"></div>
+</div>
 
 <div class="foot" id="foot"><div class="in">
   <div class="tot"><small id="footCount">0 receipts</small><b id="footTotal">RM 0.00</b></div>
@@ -508,8 +551,7 @@ async function loadQueue() {
     const tot = QDATA.reduce(function (a, c) { return a + c.total; }, 0);
     if (qview === 'todo') $('qsum').textContent = QDATA.length ? QDATA.length + (QDATA.length === 1 ? ' claim' : ' claims') + (fin ? ' to pay' : ' waiting for approval') + ' · ' + money(tot) : '';
     else $('qsum').textContent = fin ? 'Claims paid in the last 60 days' : 'Claims you or other approvers decided in the last 60 days';
-    $('qlist').innerHTML = QDATA.length ? QDATA.map(claimCard).join('') :
-      '<div class="empty">' + (qview === 'todo' ? (fin ? 'Nothing to pay right now.' : 'No claims waiting for approval.') : 'Nothing here yet.') + '</div>';
+    renderQueue();
   } catch (err) {
     if (String(err && err.message).indexOf('SESSION_EXPIRED') >= 0) signOut('Your session ended. Please sign in again.');
     else $('qsum').textContent = 'Could not load claims. Check your connection and try again.';
@@ -517,6 +559,7 @@ async function loadQueue() {
 }
 function claimCard(c) {
   const fin = STAFF.role === 'finance';
+  const nw = c.lines.reduce(function (a, l) { return a + ((l.warn || []).length ? 1 : 0); }, 0);
   let act = '';
   if (qview === 'todo' && !fin) act = '<label>Note to staff <span class="opt">required if rejecting</span></label><textarea data-note rows="2" placeholder="e.g. Receipt 3 is not clear"></textarea>' +
     '<div class="acts"><button class="btn nob" type="button" data-act="Rejected">Reject</button><button class="btn okb" type="button" data-act="Approved">Approve</button></div>';
@@ -529,23 +572,24 @@ function claimCard(c) {
     (c.status === 'Paid' ? '<br>Paid by ' + esc(c.paidBy || '-') + ' on ' + esc(c.paidDate) + (c.paymentRef ? ' · ref ' + esc(c.paymentRef) : '') : '') + '</p>';
   return '<div class="card claim" data-ref="' + esc(c.ref) + '"><div class="hd"><div><b>' + esc(c.ref) + '</b> ' + (qview === 'done' ? pill(c.status) : '') +
     '<div class="note">' + esc(c.outlet) + ' · ' + esc(c.staff) + ' · ' + esc(c.submitted) + '</div></div>' +
-    '<div class="amt">' + esc(money(c.total)) + '<div class="note" style="font-weight:400">' + c.lines.length + (c.lines.length === 1 ? ' receipt' : ' receipts') + '</div></div></div>' +
-    '<div class="bd"><table><thead><tr><th>#</th><th>Receipt</th><th class="r">Amount</th></tr></thead><tbody>' +
+    '<div class="amt">' + esc(money(c.total)) + '<div class="note" style="font-weight:400">' + c.lines.length + (c.lines.length === 1 ? ' receipt' : ' receipts') + '</div>' + (nw ? '<span class="badge">' + nw + (nw === 1 ? ' warning' : ' warnings') + '</span>' : '') + '</div></div>' +
+    '<div class="bd"><button class="btn ' + (qview === 'todo' ? 'primary' : 'ghost') + ' ckbtn" type="button" data-check="' + esc(c.ref) + '">' + (qview === 'todo' ? 'Check receipts one by one' : 'View receipts') + '</button><table><thead><tr><th>#</th><th>Receipt</th><th class="r">Amount</th></tr></thead><tbody>' +
     c.lines.map(function (l) {
       return '<tr><td>' + esc(l.line) + '</td><td>' + esc(l.vendor) + '<div class="note">' + esc(l.category) + ' · ' + esc(l.date) +
-        (l.receiptNo ? ' · no. ' + esc(l.receiptNo) : '') + (l.description ? '<br>' + esc(l.description) : '') + '</div>' +
+        (l.receiptNo ? ' · no. ' + esc(l.receiptNo) : '') + (l.description ? '<br>' + esc(l.description) : '') + '</div>' + (l.warn || []).map(function (w) { return '<div class="wtag">' + esc(w) + '</div>'; }).join('') +
         (l.fileId ? '<button class="linkb" type="button" data-photo="' + esc(l.fileId) + '">View photo</button>' : '') + '</td><td class="r">' + esc(l.amount.toFixed(2)) + '</td></tr>';
     }).join('') + '</tbody></table>' + act + '<div class="msg err" data-err hidden style="margin:10px 0 0"></div></div></div>';
 }
 const PHOTOS = {};
 $('qlist').addEventListener('click', async function (e) {
+  const ckr = e.target.getAttribute('data-check'); if (ckr) { openCheck(ckr); return; }
   const ph = e.target.getAttribute('data-photo');
   if (ph) {
     $('lbImg').src = PH; $('lbImg').hidden = false; $('lbPdf').hidden = true; $('lb').hidden = false;
     try {
-      PHOTOS[ph] = PHOTOS[ph] || await run('staffPhoto', STAFF.token, ph);
-      if (/^data:application\/pdf/.test(PHOTOS[ph])) { $('lbImg').hidden = true; $('lbPdf').href = openPdf(PHOTOS[ph]); $('lbPdf').download = 'receipt.pdf'; $('lbPdf').hidden = false; }
-      else $('lbImg').src = PHOTOS[ph];
+      const pd = await getPhoto(ph);
+      if (/^data:application\/pdf/.test(pd)) { $('lbImg').hidden = true; $('lbPdf').href = openPdf(pd); $('lbPdf').download = 'receipt.pdf'; $('lbPdf').hidden = false; }
+      else $('lbImg').src = pd;
     }
     catch (err) { $('lb').hidden = true; }
     return;
@@ -571,6 +615,158 @@ $('qlist').addEventListener('click', async function (e) {
     btn.disabled = false; btn.textContent = act === 'Paid' ? 'Mark as paid' : act === 'Approved' ? 'Approve' : 'Reject';
   }
 });
+/* ---- Receipt checker (approver and finance) ---- */
+let CK = null, QFILT = '';
+const REASONS = ['Photo not clear', 'Amount does not match', 'Wrong date', 'Wrong category', 'Not a valid receipt', 'Duplicate receipt'];
+async function getPhoto(id) {
+  if (!PHOTOS[id]) PHOTOS[id] = run('staffPhoto', STAFF.token, id);
+  try { return await PHOTOS[id]; } catch (e) { delete PHOTOS[id]; throw e; }
+}
+function openCheck(ref) {
+  const c = QDATA.find(function (x) { return x.ref === ref; }); if (!c) return;
+  CK = { c: c, i: 0, marks: {}, fin: STAFF.role === 'finance', todo: qview === 'todo' };
+  $('ckRef').textContent = c.ref + ' · ' + c.outlet;
+  $('ckTot').textContent = money(c.total);
+  $('ck').hidden = false; document.body.style.overflow = 'hidden';
+  ckShow();
+}
+function closeCheck() { CK = null; $('ck').hidden = true; document.body.style.overflow = ''; }
+function ckDots() {
+  const n = CK.c.lines.length;
+  $('ckDots').innerHTML = CK.c.lines.map(function (l, i) {
+    const m = CK.marks[i];
+    return '<button type="button" data-go="' + i + '" class="' + (i === CK.i ? 'on ' : '') + (m ? (m.ok ? 'ok' : 'bad') : '') + '">' + (i + 1) + '</button>';
+  }).join('') + (CK.todo ? '<button type="button" data-go="' + n + '" class="' + (CK.i === n ? 'on' : '') + '" style="padding:0 10px">Summary</button>' : '');
+  const on = $('ckDots').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+async function ckShow() {
+  const c = CK.c, n = c.lines.length, i = CK.i;
+  ckDots();
+  $('ckImgBox').classList.remove('z');
+  if (i >= n) { ckSummary(); return; }
+  const l = c.lines[i], m = CK.marks[i];
+  $('ckPos').textContent = 'Receipt ' + (i + 1) + ' of ' + n + ' · ' + c.staff;
+  $('ckImgBox').hidden = false;
+  $('ckImg').hidden = true; $('ckPdfBox').hidden = true; $('ckLoad').hidden = false;
+  $('ckLoad').textContent = l.fileId ? 'Loading receipt…' : 'No photo for this receipt.';
+  const same = c.lines.filter(function (x) { return x.fileId && x.fileId === l.fileId && x.line !== l.line; }).map(function (x) { return x.line; });
+  $('ckInfo').innerHTML = '<div class="note">' + esc(l.category || 'No category') + '</div><div class="ckamt">' + esc(money(l.amount)) + '</div>' +
+    '<dl><dt>Date</dt><dd>' + esc(l.date || '-') + '</dd><dt>Shop</dt><dd>' + esc(l.vendor || '-') + '</dd>' +
+    (l.receiptNo ? '<dt>Receipt no.</dt><dd>' + esc(l.receiptNo) + '</dd>' : '') +
+    (l.description ? '<dt>Details</dt><dd>' + esc(l.description) + '</dd>' : '') + '</dl>' +
+    (same.length ? '<div class="note" style="margin-top:8px">Same PDF as receipt ' + same.join(', ') + '. Find this receipt inside it.</div>' : '') +
+    ((l.warn || []).length ? '<div class="ckwarn"><b>Check this:</b><br>' + l.warn.map(esc).join('<br>') + '</div>' : '') +
+    (m && !m.ok ? '<div class="ckprob"><b>Problem noted:</b> ' + esc(m.why) + '</div>' : '') +
+    '<div id="ckAsk" hidden><label style="margin-top:12px">What is wrong with this receipt?</label><div class="chips">' +
+    REASONS.map(function (r) { return '<button type="button" data-why="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') +
+    '</div><input id="ckWhy" placeholder="Or type the problem"></div>';
+  const last = i === n - 1;
+  if (CK.fin || !CK.todo) {
+    $('ckFoot').className = 'ckfoot two';
+    $('ckFoot').innerHTML = '<button class="btn ghost" type="button" data-nav="-1"' + (i === 0 ? ' disabled' : '') + '>Back</button>' +
+      '<button class="btn primary" type="button" data-nav="1">' + (last ? (CK.todo ? 'Next: pay' : 'Done') : 'Next receipt') + '</button>';
+  } else {
+    $('ckFoot').className = 'ckfoot';
+    $('ckFoot').innerHTML = '<button class="btn ghost" type="button" data-nav="-1"' + (i === 0 ? ' disabled' : '') + '>Back</button>' +
+      '<button class="btn nob" type="button" data-mark="bad">Problem</button>' +
+      '<button class="btn okb" type="button" data-mark="ok">Looks fine</button>';
+  }
+  if (!l.fileId) return;
+  try {
+    const d = await getPhoto(l.fileId);
+    if (!CK || CK.i !== i || CK.c !== c) return;
+    $('ckLoad').hidden = true;
+    if (/^data:application\/pdf/.test(d)) { const u = openPdf(d); $('ckPdf').src = u; $('ckPdfA').href = u; $('ckPdfBox').hidden = false; }
+    else { $('ckImg').src = d; $('ckImg').hidden = false; }
+  } catch (e) { if (CK && CK.i === i) $('ckLoad').textContent = 'Could not load this receipt. Tap the number above to try again.'; }
+  const nx = c.lines[i + 1]; if (nx && nx.fileId) getPhoto(nx.fileId).catch(function () {});
+}
+function ckSummary() {
+  const c = CK.c, n = c.lines.length;
+  $('ckPos').textContent = CK.fin ? 'Ready to pay' : 'Summary';
+  $('ckImgBox').hidden = true;
+  const probs = [];
+  const rows = c.lines.map(function (l, i) {
+    const m = CK.marks[i];
+    if (m && !m.ok) probs.push('Receipt ' + (i + 1) + ': ' + m.why);
+    const st = m ? (m.ok ? '<span style="color:var(--ok);font-weight:600">OK</span>' : '<span style="color:var(--bad);font-weight:600">Problem</span>') : '<span class="note">Not checked</span>';
+    return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.vendor) + '<div class="note">' + esc(l.category) + (m && !m.ok ? ' · ' + esc(m.why) : '') + '</div></td><td class="r">' + esc(l.amount.toFixed(2)) + '<div>' + st + '</div></td></tr>';
+  }).join('');
+  const unchecked = c.lines.filter(function (l, i) { return !CK.marks[i]; }).length;
+  let html = '<table class="cksum"><tbody>' + rows + '<tr><td></td><td><b>Total</b></td><td class="r"><b>' + esc(money(c.total)) + '</b></td></tr></tbody></table>';
+  if (CK.fin) {
+    html += '<p class="note" style="margin:10px 0">Approved by ' + esc(c.decidedBy || '-') + (c.decidedAt ? ' on ' + esc(c.decidedAt) : '') + (c.note ? '<br>Note: ' + esc(c.note) : '') + '</p>' +
+      '<label>Payment reference <span class="opt">optional</span></label><input id="ckPref" placeholder="e.g. cash voucher or bank transfer ref">';
+    $('ckFoot').className = 'ckfoot two';
+    $('ckFoot').innerHTML = '<button class="btn ghost" type="button" data-nav="-1">Back</button><button class="btn okb" type="button" data-fin="Paid">Mark as paid</button>';
+  } else {
+    if (unchecked) html += '<div class="ckwarn">' + unchecked + (unchecked === 1 ? ' receipt has' : ' receipts have') + ' not been checked yet.</div>';
+    html += '<label style="margin-top:12px">Note to staff <span class="opt">required if rejecting</span></label><textarea id="ckNote" rows="3"></textarea>';
+    $('ckFoot').className = 'ckfoot';
+    $('ckFoot').innerHTML = '<button class="btn ghost" type="button" data-nav="-1">Back</button><button class="btn nob" type="button" data-fin="Rejected">Reject</button><button class="btn okb" type="button" data-fin="Approved">Approve</button>';
+  }
+  html += '<div class="msg err" id="ckErr" hidden style="margin:10px 0 0"></div>';
+  $('ckInfo').innerHTML = html;
+  if ($('ckNote')) $('ckNote').value = probs.join('\n');
+}
+async function ckFinish(btn, act) {
+  const ref = CK.c.ref, er = $('ckErr'); er.hidden = true;
+  const note = $('ckNote') ? $('ckNote').value.trim() : '', pref = $('ckPref') ? $('ckPref').value.trim() : '';
+  if (act === 'Rejected' && !note) { er.textContent = 'Write a reason so the staff know what to fix.'; er.hidden = false; $('ckNote').classList.add('bad'); $('ckNote').focus(); return; }
+  if (!btn.dataset.armed) {
+    const label = btn.textContent; btn.dataset.armed = label; btn.textContent = 'Tap again to confirm';
+    setTimeout(function () { if (btn.dataset.armed) { btn.textContent = btn.dataset.armed; delete btn.dataset.armed; } }, 4000);
+    return;
+  }
+  delete btn.dataset.armed; btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (act === 'Paid') await run('markPaid', STAFF.token, ref, pref);
+    else await run('decideClaim', STAFF.token, ref, act, note);
+    closeCheck();
+    const card = document.querySelector('.claim[data-ref="' + ref + '"]');
+    if (card) card.innerHTML = '<div class="hd"><div><b>' + esc(ref) + '</b> ' + pill(act) + '<div class="note">' + (act === 'Paid' ? 'Marked as paid.' : act === 'Approved' ? 'Approved. It is now with finance.' : 'Rejected. Sent back to the staff member.') + '</div></div></div>';
+  } catch (err) {
+    if (String(err && err.message).indexOf('SESSION_EXPIRED') >= 0) { closeCheck(); signOut('Your session ended. Please sign in again.'); return; }
+    er.textContent = (err && err.message) || 'Could not save'; er.hidden = false;
+    btn.disabled = false; btn.textContent = act === 'Paid' ? 'Mark as paid' : act === 'Approved' ? 'Approve' : 'Reject';
+  }
+}
+$('ckClose').onclick = closeCheck;
+$('ckImg').onclick = function () { $('ckImgBox').classList.toggle('z'); };
+$('ckDots').addEventListener('click', function (e) { const g = e.target.getAttribute('data-go'); if (g === null || !CK) return; CK.i = +g; ckShow(); });
+$('ckInfo').addEventListener('click', function (e) { const w = e.target.getAttribute('data-why'); if (w) { $('ckWhy').value = w; } });
+$('ckFoot').addEventListener('click', function (e) {
+  if (!CK) return;
+  const b = e.target.closest('button'); if (!b) return;
+  const nav = b.getAttribute('data-nav'), mark = b.getAttribute('data-mark'), fin = b.getAttribute('data-fin');
+  const n = CK.c.lines.length;
+  if (nav) { const t = CK.i + +nav; if (t < 0) return; if (t > n || (t === n && !CK.todo)) { closeCheck(); return; } CK.i = t; ckShow(); return; }
+  if (mark === 'ok') { CK.marks[CK.i] = { ok: true }; CK.i++; ckShow(); return; }
+  if (mark === 'bad') {
+    if ($('ckAsk').hidden) { $('ckAsk').hidden = false; b.textContent = 'Save problem'; $('ckInfo').scrollTop = 1e6; return; }
+    const why = $('ckWhy').value.trim();
+    if (!why) { $('ckWhy').classList.add('bad'); $('ckWhy').focus(); return; }
+    CK.marks[CK.i] = { ok: false, why: why }; CK.i++; ckShow(); return;
+  }
+  if (fin) ckFinish(b, fin);
+});
+document.addEventListener('keydown', function (e) {
+  if (!CK || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') closeCheck();
+  if (e.key === 'ArrowRight' && CK.i < CK.c.lines.length - (CK.todo ? 0 : 1)) { CK.i++; ckShow(); }
+  if (e.key === 'ArrowLeft' && CK.i > 0) { CK.i--; ckShow(); }
+});
+function renderQueue() {
+  const outs = [];
+  QDATA.forEach(function (c) { if (outs.indexOf(c.outlet) < 0) outs.push(c.outlet); });
+  if (QFILT && outs.indexOf(QFILT) < 0) QFILT = '';
+  const list = QFILT ? QDATA.filter(function (c) { return c.outlet === QFILT; }) : QDATA;
+  $('qfilt').hidden = outs.length < 2;
+  $('qfilt').innerHTML = ['All'].concat(outs).map(function (o) { const v = o === 'All' ? '' : o; return '<button type="button" data-of="' + esc(v) + '" aria-pressed="' + (v === QFILT) + '">' + esc(o) + '</button>'; }).join('');
+  $('qlist').innerHTML = list.length ? list.map(claimCard).join('') :
+    '<div class="empty">' + (qview === 'todo' ? (STAFF.role === 'finance' ? 'Nothing to pay right now.' : 'No claims waiting for approval.') : 'Nothing here yet.') + '</div>';
+}
+$('qfilt').addEventListener('click', function (e) { const b = e.target.closest('button'); if (!b) return; QFILT = b.getAttribute('data-of') || ''; renderQueue(); });
 $('lb').onclick = function () { $('lb').hidden = true; };
 staffTabs();
 if (STAFF) tab('queue');
