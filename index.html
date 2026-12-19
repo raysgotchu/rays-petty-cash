@@ -132,6 +132,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .ckfoot{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
 .ckfoot.two{grid-template-columns:auto minmax(0,1fr)}
 .cksum td{font-size:13.5px}
+.ckbody.sum{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.ckbody.sum .ckinfo{max-height:none;width:100%;max-width:640px;margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -643,6 +644,7 @@ async function ckShow() {
   const c = CK.c, n = c.lines.length, i = CK.i;
   ckDots();
   $('ckImgBox').classList.remove('z');
+  $('ckImgBox').parentNode.classList.toggle('sum', i >= n);
   if (i >= n) { ckSummary(); return; }
   const l = c.lines[i], m = CK.marks[i];
   $('ckPos').textContent = 'Receipt ' + (i + 1) + ' of ' + n + ' · ' + c.staff;
