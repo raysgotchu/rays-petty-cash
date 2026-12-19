@@ -53,6 +53,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 @media(min-width:641px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}.fields .w{grid-column:auto}.fields .w:last-child{grid-column:1/-1}}
 .rhead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-bottom:-2px}
 .rhead b{font-size:13px;color:var(--mute);font-weight:600}
+.rd{font-size:12px;font-weight:600;color:var(--mute);margin-left:8px}.rd.go{color:var(--brand)}.rd.ok{color:var(--ok)}.rd.no{color:var(--warn)}
+.fields .auto{background:#fff8e8;border-color:#f0c983}
 .del{border:0;background:transparent;color:var(--bad);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 4px;min-height:32px}
 .empty{padding:22px;text-align:center;color:var(--mute);border:1.5px dashed #ddcfc8;background:rgba(255,255,255,.6);border-radius:10px;margin-bottom:12px}
 .foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(74,44,32,.08);z-index:2}
@@ -165,7 +167,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 
     <div class="card">
       <h2>Receipts <span class="opt" id="countTxt">(0 of 30)</span></h2>
-      <p class="sub">Select several photos or PDFs at once. If one PDF holds several receipts, tap "+ Another receipt in this PDF" for each one. Up to 30 receipts.</p>
+      <p class="sub">Select several photos or PDFs at once. Each PDF page becomes its own receipt, and the amount, date and shop are filled in for you. Check the yellow boxes before you submit. Up to 30 receipts.</p>
       <div id="list"></div>
       <div class="empty" id="emptyBox">No receipts added yet.</div>
       <div class="addbar" id="addbar">
@@ -307,12 +309,12 @@ function render() {
     return '<div class="rcpt" data-id="' + r.id + '">' +
       '<div class="thumb"><img alt="Receipt ' + (i + 1) + '" src="' + r.photo + '"><span class="n">' + (i + 1) + '</span></div>' +
       '<div class="fields">' +
-        '<div class="rhead"><b>Receipt ' + (i + 1) + (i > 0 && receipts[i - 1].src && receipts[i - 1].src === r.src ? ' <span class="opt">same PDF</span>' : '') + '</b><button class="del" type="button" data-del="' + r.id + '">Remove</button></div>' +
-        '<div><label>Amount (RM)</label><input data-f="amount" inputmode="decimal" placeholder="0.00" value="' + esc(r.amount) + '"></div>' +
-        '<div><label>Receipt no.</label><input data-f="receiptNo" placeholder="Optional" value="' + esc(r.receiptNo) + '"></div>' +
-        '<div class="w"><label>Receipt date</label><input data-f="date" type="date" value="' + esc(r.date) + '"></div>' +
-        '<div class="w"><label>Category</label><select data-f="category">' + catOptions(r.category) + '</select></div>' +
-        '<div class="w"><label>Shop or vendor</label><input data-f="vendor" placeholder="e.g. Mr DIY" value="' + esc(r.vendor) + '"></div>' +
+        '<div class="rhead"><b>Receipt ' + (i + 1) + (i > 0 && receipts[i - 1].src && receipts[i - 1].src === r.src ? ' <span class="opt">same PDF</span>' : '') + '<span class="rd ' + (r.rdc || '') + '" data-rd="' + r.id + '">' + esc(r.rdm || '') + '</span></b><button class="del" type="button" data-del="' + r.id + '">Remove</button></div>' +
+        '<div><label>Amount (RM)</label><input class="' + (r.auto && r.auto.amount ? 'auto' : '') + '" data-f="amount" inputmode="decimal" placeholder="0.00" value="' + esc(r.amount) + '"></div>' +
+        '<div><label>Receipt no.</label><input class="' + (r.auto && r.auto.receiptNo ? 'auto' : '') + '" data-f="receiptNo" placeholder="Optional" value="' + esc(r.receiptNo) + '"></div>' +
+        '<div class="w"><label>Receipt date</label><input class="' + (r.auto && r.auto.date ? 'auto' : '') + '" data-f="date" type="date" value="' + esc(r.date) + '"></div>' +
+        '<div class="w"><label>Category</label><select class="' + (r.auto && r.auto.category ? 'auto' : '') + '" data-f="category">' + catOptions(r.category) + '</select></div>' +
+        '<div class="w"><label>Shop or vendor</label><input class="' + (r.auto && r.auto.vendor ? 'auto' : '') + '" data-f="vendor" placeholder="e.g. Mr DIY" value="' + esc(r.vendor) + '"></div>' +
         '<div class="w"><label>Description <span class="opt">optional</span></label><input data-f="description" placeholder="What was bought" value="' + esc(r.description) + '"></div>' +
         ((r.file || r.photo === PDFICON) && receipts.length < MAX && !(receipts[i + 1] && receipts[i + 1].src === r.src) ? '<div class="w"><button class="btn" type="button" data-dup="' + r.id + '" style="width:100%">+ Another receipt in this PDF</button></div>' : '') +
       '</div></div>';
@@ -331,7 +333,7 @@ $('list').addEventListener('input', function (e) {
   const f = e.target.getAttribute('data-f'); if (!f) return;
   const id = +e.target.closest('.rcpt').getAttribute('data-id');
   const r = receipts.find(function (x) { return x.id === id; });
-  if (r) { r[f] = e.target.value; e.target.classList.remove('bad'); if (f === 'amount') totals(); }
+  if (r) { r[f] = e.target.value; e.target.classList.remove('bad'); e.target.classList.remove('auto'); if (r.auto) r.auto[f] = false; if (f === 'amount') totals(); }
 });
 $('list').addEventListener('change', function (e) { if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 $('list').addEventListener('click', function (e) {
@@ -354,22 +356,92 @@ function openPdf(dataUrl) {
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   return URL.createObjectURL(new Blob([u], { type: 'application/pdf' }));
 }
+let PDFJS = null;
+function loadPdfJs() {
+  if (PDFJS) return PDFJS;
+  PDFJS = new Promise(function (res, rej) {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onerror = function () { PDFJS = null; rej(new Error('pdf reader')); };
+    document.head.appendChild(sc);
+  });
+  return PDFJS;
+}
+async function pdfPages(dataUrl, max) {
+  const lib = await loadPdfJs();
+  const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  const doc = await lib.getDocument({ data: u }).promise, out = [];
+  for (let p = 1; p <= Math.min(doc.numPages, max); p++) {
+    const page = await doc.getPage(p), v1 = page.getViewport({ scale: 1 });
+    const sc = Math.min(2.5, 1400 / Math.max(v1.width, v1.height)), vp = page.getViewport({ scale: sc });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    out.push(c.toDataURL('image/jpeg', 0.82));
+  }
+  return { pages: out, total: doc.numPages };
+}
 async function addFiles(files) {
-  const room = MAX - receipts.length;
+  let room = MAX - receipts.length;
   const list = [].slice.call(files, 0, room);
   if (files.length > room) showMsg('Only ' + MAX + ' receipts per claim. Submit this claim, then start another.', 'err');
+  const added = [];
   for (const f of list) {
     try {
+      room = MAX - receipts.length; if (room <= 0) break;
       const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
       if (isPdf && f.size > 25 * 1024 * 1024) throw new Error(f.name + ' is over 25 MB. Please split it into smaller PDFs.');
-      const photo = isPdf ? PDFICON : await shrink(f);
-      const file = isPdf ? await readData(f) : '';
       const nid = ++seq;
-      receipts.push({ id: nid, src: nid, photo: photo, file: file, amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' });
+      if (isPdf) {
+        const file = await readData(f);
+        let pg = null;
+        try { pg = await pdfPages(file, room); } catch (e) { pg = null; }
+        if (pg && pg.pages.length) {
+          if (pg.total > pg.pages.length) showMsg('Only the first ' + pg.pages.length + ' pages of ' + f.name + ' were added (30 receipts per claim).', 'err');
+          pg.pages.forEach(function (img, k) {
+            const r = { id: k ? ++seq : nid, src: nid, photo: img, file: file, amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' };
+            receipts.push(r); added.push(r);
+          });
+        } else receipts.push({ id: nid, src: nid, photo: PDFICON, file: file, amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' });
+      } else {
+        const r = { id: nid, src: nid, photo: await shrink(f), file: '', amount: '', date: today(), category: '', vendor: '', receiptNo: '', description: '' };
+        receipts.push(r); added.push(r);
+      }
     } catch (err) { showMsg(err.message, 'err'); }
   }
+  added.forEach(function (r) { r.rdc = 'go'; r.rdm = 'Reading receipt…'; });
   render();
   const last = $('list').lastElementChild; if (last && list.length) last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  autoFill(added);
+}
+/* Auto-fill: send each receipt image to the free Google text reader, 3 at a time, and fill only empty boxes. */
+function setRd(r, cls, msg) { r.rdc = cls; r.rdm = msg; const el = document.querySelector('[data-rd="' + r.id + '"]'); if (el) { el.className = 'rd ' + cls; el.textContent = msg; } }
+async function autoFill(list) {
+  const q = list.slice();
+  const worker = async function () {
+    while (q.length) {
+      const r = q.shift();
+      if (receipts.indexOf(r) < 0) continue;
+      try {
+        const x = await run('readReceipt', r.photo);
+        if (receipts.indexOf(r) < 0) continue;
+        const box = document.querySelector('.rcpt[data-id="' + r.id + '"]'); r.auto = r.auto || {};
+        let n = 0;
+        ['amount', 'date', 'vendor', 'receiptNo', 'category'].forEach(function (k) {
+          if (!x || !x[k]) return;
+          const empty = k === 'date' ? r.date === today() || !r.date : !String(r[k] || '').trim();
+          if (!empty || (k === 'category' && CATS.indexOf(x[k]) < 0)) return;
+          r[k] = x[k]; r.auto[k] = true; n++;
+          const el = box && box.querySelector('[data-f="' + k + '"]'); if (el) { el.value = x[k]; el.classList.add('auto'); el.classList.remove('bad'); }
+        });
+        setRd(r, n ? 'ok' : 'no', n ? 'Auto-filled · please check' : "Couldn't read, please type");
+        totals();
+      } catch (e) { setRd(r, 'no', "Couldn't read, please type"); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
 }
 ['camIn', 'galIn'].forEach(function (id) { $(id).addEventListener('change', function (e) { const fs = e.target.files; addFiles(fs).then(function () { e.target.value = ''; }); }); });
 
