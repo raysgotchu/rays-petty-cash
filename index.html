@@ -207,11 +207,11 @@ td.r,th.r{text-align:right;white-space:nowrap}
 <section id="v-staff" hidden>
   <div class="card" id="loginBox">
     <h2>Approver and finance sign-in</h2>
-    <p class="sub">Staff submitting a claim don't need this. Enter the PIN for your role.</p>
+    <p class="sub" id="lgHint">Staff submitting a claim don't need this. Enter the PIN for your role.</p>
     <div class="grid">
       <div><label for="lgRole">I am the</label><select id="lgRole"><option value="approver">Approver</option><option value="finance">Finance</option></select></div>
       <div><label for="lgName">Your name</label><input id="lgName" autocomplete="name" placeholder="Full name"></div>
-      <div><label for="lgPin">PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="off" placeholder="6 digits"></div>
+      <div id="lgPinBox"><label for="lgPin">PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="off" placeholder="6 digits"></div>
       <div style="display:flex;align-items:flex-end"><button class="btn primary" id="lgGo" type="button" style="width:100%">Sign in</button></div>
     </div>
     <div id="lgMsg" class="msg err" hidden style="margin:12px 0 0"></div>
@@ -250,7 +250,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbx9SsWpCFDg4l-gPE4w2LFD
 const run = function (fn) { const args = [].slice.call(arguments, 1); return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) }).then(function (r) { if (!r.ok) throw new Error('Network error ' + r.status); return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'Server error'); return j.result; }); };
 const money = function (n) { return 'RM ' + (Number(n) || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 
-let MAX = 30, CATS = [], receipts = [], seq = 0, busy = false;
+let MAX = 30, CATS = [], receipts = [], seq = 0, busy = false, PINS = true;
 
 $('staff').value = store.get('pc.staff') || '';
 
@@ -378,6 +378,7 @@ function showMsg(t, kind) { const m = $('msg'); m.hidden = !t; m.textContent = t
 function loadConfig() {
   run('getConfig').then(function (c) {
     MAX = c.max || 30; CATS = c.categories || [];
+    PINS = c.pins !== false; $('lgPinBox').hidden = !PINS; $('lgHint').textContent = PINS ? "Staff submitting a claim don't need this. Enter the PIN for your role." : "Staff submitting a claim don't need this. Choose your role and type your name.";
     const sel = $('outlet'), saved = store.get('pc.outlet') || '';
     sel.innerHTML = '<option value="">Choose outlet</option>' + (c.outlets || []).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('');
     if ((c.outlets || []).indexOf(saved) >= 0) sel.value = saved;
@@ -522,7 +523,7 @@ function showStaff() {
 $('lgGo').onclick = async function () {
   const m = $('lgMsg'); m.hidden = true;
   const role = $('lgRole').value, name = $('lgName').value.trim(), pin = $('lgPin').value.trim();
-  if (!name || !pin) { m.textContent = 'Enter your name and PIN.'; m.hidden = false; return; }
+  if (!name || (PINS && !pin)) { m.textContent = PINS ? 'Enter your name and PIN.' : 'Enter your name.'; m.hidden = false; return; }
   $('lgGo').disabled = true;
   try {
     STAFF = await run('staffLogin', role, pin, name);
@@ -532,6 +533,7 @@ $('lgGo').onclick = async function () {
   } catch (err) { m.textContent = (err && err.message) || 'Could not sign in'; m.hidden = false; }
   finally { $('lgGo').disabled = false; }
 };
+$('lgName').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !PINS) $('lgGo').click(); });
 $('lgPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('lgGo').click(); });
 function signOut(msg) {
   if (STAFF) run('staffLogout', STAFF.token).catch(function () {});
